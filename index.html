@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Territory Wars - Ultimate Conquest</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        #gameCanvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        #score {
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+        }
+
+        #territory {
+            font-size: 18px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        #powerup indicator {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .powerup-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            backdrop-filter: blur(5px);
+        }
+
+        .powerup-slot.active {
+            background: rgba(255,215,0,0.3);
+            border-color: gold;
+            animation: pulse 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        #minimap {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 200px;
+            height: 200px;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+
+        #leaderboard {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 20px;
+            border-radius: 10px;
+            color: white;
+            min-width: 200px;
+            backdrop-filter: blur(5px);
+        }
+
+        #leaderboard h3 {
+            margin-bottom: 15px;
+            font-size: 20px;
+            border-bottom: 2px solid gold;
+            padding-bottom: 10px;
+        }
+
+        .leader-entry {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 14px;
+        }
+
+        .leader-entry:first-child {
+            color: gold;
+            font-weight: bold;
+        }
+
+        #notifications {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .notification {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a6f);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 20px;
+            font-weight: bold;
+            margin: 10px;
+            animation: slideIn 0.3s ease-out, fadeOut 0.3s ease-in 2.7s forwards;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(50px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeOut {
+            to { opacity: 0; transform: translateY(-50px); }
+        }
+
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        #startScreen h1 {
+            font-size: 72px;
+            color: white;
+            text-shadow: 0 0 30px rgba(255,215,0,0.5);
+            margin-bottom: 20px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 30px rgba(255,215,0,0.5); }
+            to { text-shadow: 0 0 50px rgba(255,215,0,0.8), 0 0 80px rgba(255,100,100,0.4); }
+        }
+
+        #startScreen p {
+            color: rgba(255,255,255,0.8);
+            font-size: 20px;
+            margin-bottom: 40px;
+        }
+
+        #startBtn {
+            padding: 20px 60px;
+            font-size: 24px;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a6f);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 30px rgba(255,107,107,0.4);
+        }
+
+        #startBtn:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(255,107,107,0.6);
+        }
+
+        .controls {
+            margin-top: 40px;
+            color: rgba(255,255,255,0.6);
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        #gameOver {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+        }
+
+        #gameOver h2 {
+            font-size: 64px;
+            color: #ff6b6b;
+            margin-bottom: 20px;
+        }
+
+        #finalScore {
+            font-size: 32px;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        #restartBtn {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(135deg, #4ecdc4, #44a08d);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #restartBtn:hover {
+            transform: translateY(-3px) scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui">
+        <div id="score">Score: 0</div>
+        <div id="territory">Territory: 0%</div>
+    </div>
+
+    <div id="powerup-indicator">
+        <div class="powerup-slot" id="speedBoost">⚡</div>
+        <div class="powerup-slot" id="shield">🛡️</div>
+        <div class="powerup-slot" id="multiplier">✨</div>
+    </div>
+
+    <div id="leaderboard">
+        <h3>🏆 Leaderboard</h3>
+        <div id="leaderList"></div>
+    </div>
+
+    <canvas id="minimap"></canvas>
+
+    <div id="notifications"></div>
+
+    <div id="startScreen">
+        <h1>🎯 Territory Wars</h1>
+        <p>Conquer the battlefield! Capture territory and dominate!</p>
+        <button id="startBtn">START GAME</button>
+        <div class="controls">
+            <strong>Controls:</strong><br>
+            Mouse/Touch - Move your unit<br>
+            Hold to accelerate<br>
+            Capture enemy territory by crossing it<br>
+            Collect power-ups for special abilities!<br>
+            🟦 You | 🟥 Enemies | ⬜ Neutral
+        </div>
+    </div>
+
+    <div id="gameOver">
+        <h2>GAME OVER</h2>
+        <div id="finalScore">Final Score: 0</div>
+        <button id="restartBtn">PLAY AGAIN</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimap');
+        const minimapCtx = minimapCanvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        minimapCanvas.width = 200;
+        minimapCanvas.height = 200;
+
+        const WORLD_SIZE = 3000;
+        const TILE_SIZE = 50;
+        const PLAYER_SPEED = 5;
+        const ENEMY_COUNT = 15;
+        const POWERUP_COUNT = 20;
+
+        let gameRunning = false;
+        let camera = { x: 0, y: 0 };
+        let particles = [];
+        let notifications = [];
+
+        class Player {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 20;
+                this.speed = PLAYER_SPEED;
+                this.velocity = { x: 0, y: 0 };
+                this.color = '#4ecdc4';
+                this.trail = [];
+                this.powerups = {
+                    speed: false,
+                    shield: false,
+                    multiplier: false
+                };
+                this.powerupTimers = {};
+                this.score = 0;
+                this.territory = 0;
+            }
+
+            update(mouseX, mouseY) {
+                const worldMouseX = mouseX + camera.x;
+                const worldMouseY = mouseY + camera.y;
+                
+                const dx = worldMouseX - this.x;
+                const dy = worldMouseY - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance > 10) {
+                    let currentSpeed = this.powerups.speed ? this.speed * 2 : this.speed;
+                    this.velocity.x = (dx / distance) * currentSpeed;
+                    this.velocity.y = (dy / distance) * currentSpeed;
+                } else {
+                    this.velocity.x *= 0.9;
+                    this.velocity.y *= 0.9;
+                }
+
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+
+                this.x = Math.max(this.radius, Math.min(WORLD_SIZE - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(WORLD_SIZE - this.radius, this.y));
+
+                this.trail.push({ x: this.x, y: this.y, alpha: 1 });
+                if (this.trail.length > 20) this.trail.shift();
+                this.trail.forEach(t => t.alpha -= 0.05);
+            }
+
+            draw() {
+                this.trail.forEach((point, index) => {
+                    ctx.beginPath();
+                    ctx.arc(point.x - camera.x, point.y - camera.y, this.radius * (index / 20), 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(78, 205, 196, ${point.alpha * 0.3})`;
+                    ctx.fill();
+                });
+
+                ctx.beginPath();
+                ctx.arc(this.x - camera.x, this.y - camera.y, this.radius, 0, Math.PI * 2);
+                
+                if (this.powerups.shield) {
+                    const gradient = ctx.createRadialGradient(
+                        this.x - camera.x, this.y - camera.y, this.radius * 0.5,
+                        this.x - camera.x, this.y - camera.y, this.radius * 1.5
+                    );
+                    gradient.addColorStop(0, 'rgba(255, 215, 0, 0.3)');
+                    gradient.addColorStop(1, 'rgba(255, 215, 0, 0)');
+                    ctx.fillStyle = gradient;
+                    ctx.fill();
+                }
+                
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                if (this.powerups.multiplier) {
+                    ctx.save();
+                    ctx.translate(this.x - camera.x, this.y - camera.y);
+                    for (let i = 0; i < 3; i++) {
+                        ctx.rotate((Math.PI * 2) / 3);
+                        ctx.beginPath();
+                        ctx.arc(this.radius + 10, 0, 5, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ffd700';
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+            }
+
+            activatePowerup(type) {
+                this.powerups[type] = true;
+                document.getElementById(type === 'speed' ? 'speedBoost' : type === 'shield' ? 'shield' : 'multiplier').classList.add('active');
+                
+                clearTimeout(this.powerupTimers[type]);
+                this.powerupTimers[type] = setTimeout(() => {
+                    this.powerups[type] = false;
+                    document.getElementById(type === 'speed' ? 'speedBoost' : type === 'shield' ? 'shield' : 'multiplier').classList.remove('active');
+                }, 10000);
+
+                showNotification(`${type.toUpperCase()} ACTIVATED!`);
+            }
+        }
+
+        class Enemy {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 18;
+                this.speed = PLAYER_SPEED * 0.7;
+                this.velocity = { x: 0, y: 0 };
+                this.color = '#ff6b6b';
+                this.target = null;
+                this.changeTargetTimer = 0;
+            }
+
+            update(player, enemies) {
+                this.changeTargetTimer++;
+                if (this.changeTargetTimer > 120 || !this.target) {
+                    if (Math.random() < 0.3) {
+                        this.target = player;
+                    } else {
+                        const otherEnemies = enemies.filter(e => e !== this);
+                        if (otherEnemies.length > 0) {
+                            this.target = otherEnemies[Math.floor(Math.random() * otherEnemies.length)];
+                        } else {
+                            this.target = player;
+                        }
+                    }
+                    this.changeTargetTimer = 0;
+                }
+
+                if (this.target) {
+                    const dx = this.target.x - this.x;
+                    const dy = this.target.y - this.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance > 0) {
+                        this.velocity.x = (dx / distance) * this.speed;
+                        this.velocity.y = (dy / distance) * this.speed;
+                    }
+                }
+
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+
+                this.x = Math.max(this.radius, Math.min(WORLD_SIZE - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(WORLD_SIZE - this.radius, this.y));
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x - camera.x, this.y - camera.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = '#cc5555';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        class PowerUp {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 15;
+                this.types = ['speed', 'shield', 'multiplier'];
+                this.type = this.types[Math.floor(Math.random() * this.types.length)];
+                this.icons = { speed: '⚡', shield: '🛡️', multiplier: '✨' };
+                this.colors = { speed: '#ffff00', shield: '#00ffff', multiplier: '#ff00ff' };
+                this.pulse = 0;
+            }
+
+            draw() {
+                this.pulse += 0.1;
+                const scale = 1 + Math.sin(this.pulse) * 0.2;
+                
+                ctx.save();
+                ctx.translate(this.x - camera.x, this.y - camera.y);
+                ctx.scale(scale, scale);
+                
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.colors[this.type];
+                ctx.fill();
+                
+                ctx.shadowColor = this.colors[this.type];
+                ctx.shadowBlur = 20;
+                ctx.fillStyle = 'white';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.icons[this.type], 0, 0);
+                
+                ctx.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.velocity = {
+                    x: (Math.random() - 0.5) * 10,
+                    y: (Math.random() - 0.5) * 10
+                };
+                this.alpha = 1;
+                this.radius = Math.random() * 5 + 2;
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.velocity.x *= 0.95;
+                this.velocity.y *= 0.95;
+                this.alpha -= 0.02;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x - camera.x, this.y - camera.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        let player;
+        let enemies = [];
+        let powerups = [];
+        let grid = [];
+
+        function initGrid() {
+            grid = [];
+            for (let x = 0; x < WORLD_SIZE; x += TILE_SIZE) {
+                grid[x] = [];
+                for (let y = 0; y < WORLD_SIZE; y += TILE_SIZE) {
+                    grid[x][y] = {
+                        owner: 'neutral',
+                        captureProgress: 0,
+                        color: '#2a2a4a'
+                    };
+                }
+            }
+        }
+
+        function init() {
+            player = new Player(WORLD_SIZE / 2, WORLD_SIZE / 2);
+            enemies = [];
+            powerups = [];
+            particles = [];
+            
+            initGrid();
+            
+            for (let i = 0; i < ENEMY_COUNT; i++) {
+                enemies.push(new Enemy(
+                    Math.random() * WORLD_SIZE,
+                    Math.random() * WORLD_SIZE
+                ));
+            }
+
+            for (let i = 0; i < POWERUP_COUNT; i++) {
+                spawnPowerup();
+            }
+
+            updateLeaderboard();
+        }
+
+        function spawnPowerup() {
+            powerups.push(new PowerUp(
+                Math.random() * WORLD_SIZE,
+                Math.random() * WORLD_SIZE
+            ));
+        }
+
+        function createParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        function showNotification(text) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = text;
+            document.getElementById('notifications').appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        function updateGrid() {
+            const playerTileX = Math.floor(player.x / TILE_SIZE) * TILE_SIZE;
+            const playerTileY = Math.floor(player.y / TILE_SIZE) * TILE_SIZE;
+
+            for (let dx = -2; dx <= 2; dx++) {
+                for (let dy = -2; dy <= 2; dy++) {
+                    const x = playerTileX + dx * TILE_SIZE;
+                    const y = playerTileY + dy * TILE_SIZE;
+                    
+                    if (x >= 0 && x < WORLD_SIZE && y >= 0 && y < WORLD_SIZE && grid[x]) {
+                        const tile = grid[x][y];
+                        if (tile.owner !== 'player') {
+                            tile.captureProgress += 0.5;
+                            if (tile.captureProgress >= 100) {
+                                tile.owner = 'player';
+                                tile.color = '#4ecdc4';
+                                player.territory++;
+                                const multiplier = player.powerups.multiplier ? 2 : 1;
+                                player.score += 10 * multiplier;
+                                createParticles(x + TILE_SIZE/2, y + TILE_SIZE/2, '#4ecdc4', 5);
+                            }
+                        }
+                    }
+                }
+            }
+
+            enemies.forEach(enemy => {
+                const enemyTileX = Math.floor(enemy.x / TILE_SIZE) * TILE_SIZE;
+                const enemyTileY = Math.floor(enemy.y / TILE_SIZE) * TILE_SIZE;
+                
+                if (enemyTileX >= 0 && enemyTileX < WORLD_SIZE && 
+                    enemyTileY >= 0 && enemyTileY < WORLD_SIZE && 
+                    grid[enemyTileX]) {
+                    const tile = grid[enemyTileX][enemyTileY];
+                    if (tile.owner === 'player') {
+                        tile.captureProgress -= 0.3;
+                        if (tile.captureProgress <= 0) {
+                            tile.owner = 'enemy';
+                            tile.color = '#ff6b6b';
+                            player.territory--;
+                        }
+                    } else if (tile.owner === 'neutral') {
+                        tile.captureProgress += 0.3;
+                        if (tile.captureProgress >= 100) {
+                            tile.owner = 'enemy';
+                            tile.color = '#ff6b6b';
+                        }
+                    }
+                }
+            });
+
+            const totalTiles = (WORLD_SIZE / TILE_SIZE) * (WORLD_SIZE / TILE_SIZE);
+            const territoryPercent = ((player.territory / totalTiles) * 100).toFixed(1);
+            document.getElementById('territory').textContent = `Territory: ${territoryPercent}%`;
+        }
+
+        function checkCollisions() {
+            powerups.forEach((powerup, index) => {
+                const dx = player.x - powerup.x;
+                const dy = player.y - powerup.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < player.radius + powerup.radius) {
+                    player.activatePowerup(powerup.type);
+                    createParticles(powerup.x, powerup.y, powerup.colors[powerup.type], 15);
+                    powerups.splice(index, 1);
+                    setTimeout(spawnPowerup, 5000);
+                }
+            });
+
+            if (!player.powerups.shield) {
+                enemies.forEach((enemy, index) => {
+                    const dx = player.x - enemy.x;
+                    const dy = player.y - enemy.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < player.radius + enemy.radius) {
+                        createParticles(player.x, player.y, '#ff6b6b', 20);
+                        gameOver();
+                    }
+                });
+            }
+        }
+
+        function updateLeaderboard() {
+            const scores = [
+                { name: '👑 YOU', score: player.score },
+                ...enemies.slice(0, 5).map((_, i) => ({
+                    name: `🤖 Bot ${i+1}`,
+                    score: Math.floor(player.score * (0.9 - i * 0.1))
+                }))
+            ].sort((a, b) => b.score - a.score);
+
+            const leaderList = document.getElementById('leaderList');
+            leaderList.innerHTML = scores.slice(0, 5).map((entry, i) => `
+                <div class="leader-entry">
+                    <span>${i+1}. ${entry.name}</span>
+                    <span>${entry.score.toLocaleString()}</span>
+                </div>
+            `).join('');
+        }
+
+        function drawGrid() {
+            const startCol = Math.floor(camera.x / TILE_SIZE);
+            const endCol = startCol + (canvas.width / TILE_SIZE) + 1;
+            const startRow = Math.floor(camera.y / TILE_SIZE);
+            const endRow = startRow + (canvas.height / TILE_SIZE) + 1;
+
+            for (let x = startCol * TILE_SIZE; x < endCol * TILE_SIZE; x += TILE_SIZE) {
+                for (let y = startRow * TILE_SIZE; y < endRow * TILE_SIZE; y += TILE_SIZE) {
+                    if (x >= 0 && x < WORLD_SIZE && y >= 0 && y < WORLD_SIZE && grid[x]) {
+                        const tile = grid[x][y];
+                        ctx.fillStyle = tile.color;
+                        ctx.fillRect(x - camera.x, y - camera.y, TILE_SIZE, TILE_SIZE);
+                        
+                        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x - camera.x, y - camera.y, TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            }
+        }
+
+        function drawMinimap() {
+            minimapCtx.fillStyle = 'rgba(0,0,0,0.8)';
+            minimapCtx.fillRect(0, 0, 200, 200);
+            
+            const scale = 200 / WORLD_SIZE;
+            
+            for (let x = 0; x < WORLD_SIZE; x += TILE_SIZE * 4) {
+                for (let y = 0; y < WORLD_SIZE; y += TILE_SIZE * 4) {
+                    if (grid[x] && grid[x][y]) {
+                        const tile = grid[x][y];
+                        if (tile.owner === 'player') {
+                            minimapCtx.fillStyle = '#4ecdc4';
+                        } else if (tile.owner === 'enemy') {
+                            minimapCtx.fillStyle = '#ff6b6b';
+                        } else {
+                            minimapCtx.fillStyle = '#2a2a4a';
+                        }
+                        minimapCtx.fillRect(x * scale, y * scale, scale * TILE_SIZE * 4, scale * TILE_SIZE * 4);
+                    }
+                }
+            }
+            
+            minimapCtx.fillStyle = '#4ecdc4';
+            minimapCtx.beginPath();
+            minimapCtx.arc(player.x * scale, player.y * scale, 4, 0, Math.PI * 2);
+            minimapCtx.fill();
+            
+            minimapCtx.strokeStyle = 'white';
+            minimapCtx.lineWidth = 2;
+            minimapCtx.strokeRect(
+                camera.x * scale,
+                camera.y * scale,
+                canvas.width * scale,
+                canvas.height * scale
+            );
+        }
+
+        function drawBackground() {
+            const gradient = ctx.createRadialGradient(
+                canvas.width / 2, canvas.height / 2, 0,
+                canvas.width / 2, canvas.height / 2, canvas.width
+            );
+            gradient.addColorStop(0, '#1a1a2e');
+            gradient.addColorStop(1, '#0f0f1a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function update() {
+            if (!gameRunning) return;
+
+            const mouseX = mousePos.x;
+            const mouseY = mousePos.y;
+
+            player.update(mouseX, mouseY);
+            enemies.forEach(enemy => enemy.update(player, enemies));
+            particles.forEach((particle, index) => {
+                particle.update();
+                if (particle.alpha <= 0) particles.splice(index, 1);
+            });
+
+            camera.x = player.x - canvas.width / 2;
+            camera.y = player.y - canvas.height / 2;
+            camera.x = Math.max(0, Math.min(WORLD_SIZE - canvas.width, camera.x));
+            camera.y = Math.max(0, Math.min(WORLD_SIZE - canvas.height, camera.y));
+
+            updateGrid();
+            checkCollisions();
+
+            document.getElementById('score').textContent = `Score: ${player.score.toLocaleString()}`;
+            
+            if (Math.random() < 0.01) {
+                updateLeaderboard();
+            }
+        }
+
+        function draw() {
+            drawBackground();
+            drawGrid();
+            
+            powerups.forEach(powerup => powerup.draw());
+            enemies.forEach(enemy => enemy.draw());
+            player.draw();
+            
+            particles.forEach(particle => particle.draw());
+            
+            drawMinimap();
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = `Final Score: ${player.score.toLocaleString()}`;
+            document.getElementById('gameOver').style.display = 'flex';
+        }
+
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('gameOver').style.display = 'none';
+            gameRunning = true;
+            init();
+        }
+
+        let mousePos = { x: canvas.width / 2, y: canvas.height / 2 };
+
+        canvas.addEventListener('mousemove', (e) => {
+            mousePos.x = e.clientX;
+            mousePos.y = e.clientY;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            mousePos.x = e.touches[0].clientX;
+            mousePos.y = e.touches[0].clientY;
+        });
+
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        gameLoop();
+    </script>
+</body>
+</html>
